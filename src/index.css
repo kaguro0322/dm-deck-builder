@@ -9,6 +9,8 @@
     height: 100%;
     max-width: 100%;
     overflow-x: hidden;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
   }
 
   body {
@@ -16,6 +18,19 @@
       "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
     overscroll-behavior-y: none;
     touch-action: manipulation;
+  }
+}
+
+/*
+ * モバイル・タッチ端末（特に iOS Safari / PWA）での入力欄フォーカス時オートズーム防止。
+ * iOS は font-size が 16px 未満の input / select / textarea にフォーカスすると画面を強制拡大するため、
+ * タッチ端末およびモバイル幅では 16px 以上を保証する（PCデスクトップ表示は維持）。
+ */
+@media (pointer: coarse), (max-width: 1023px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: 16px !important;
   }
 }
 
