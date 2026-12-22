@@ -48,7 +48,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2,csv,json}'],
         runtimeCaching: [
           {
             // カード画像のブラウザキャッシュ（パフォーマンス・通信量節約）

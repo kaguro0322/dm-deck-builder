@@ -3,6 +3,7 @@ import {
   Layers,
   Moon,
   RefreshCw,
+  Scale,
   Sun,
 } from 'lucide-react';
 import type { CardDbSyncMeta } from '../types';
@@ -13,6 +14,7 @@ interface HeaderProps {
   syncing: boolean;
   onSync: () => void;
   onOpenImport: () => void;
+  onOpenRulings?: () => void;
   theme: ThemeMode;
   onToggleTheme: () => void;
 }
@@ -38,6 +40,7 @@ export function Header({
   syncing,
   onSync,
   onOpenImport,
+  onOpenRulings,
   theme,
   onToggleTheme,
 }: HeaderProps) {
@@ -69,6 +72,18 @@ export function Header({
 
         {/* アクション群 */}
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          {onOpenRulings && (
+            <button
+              type="button"
+              onClick={onOpenRulings}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1.5 text-xs font-medium text-emerald-700 transition hover:bg-emerald-500/20 active:scale-95 dark:text-emerald-300"
+              title="公式FAQ裁定・総合ゲームルールを検索する"
+            >
+              <Scale className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">裁定検索</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={onOpenImport}

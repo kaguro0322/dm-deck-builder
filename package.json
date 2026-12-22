@@ -4,10 +4,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite --host --port 5174",
-    "build": "tsc --noEmit && vite build",
+    "sync:rulebook": "node scripts/syncRulebookAssets.mjs",
+    "dev": "node scripts/syncRulebookAssets.mjs && vite --host --port 5174",
+    "build": "node scripts/syncRulebookAssets.mjs && tsc --noEmit && vite build",
     "preview": "vite preview --host --port 4174",
-    "verify": "tsx scripts/verifyCore.ts"
+    "verify": "tsx scripts/verifyCore.ts",
+    "verify:rulings": "tsx scripts/verifyRulings.ts"
   },
   "dependencies": {
     "lucide-react": "^0.511.0",

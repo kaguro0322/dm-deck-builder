@@ -10,6 +10,7 @@ interface CardGridProps {
   viewMode: SearchViewMode;
   gridDensity: GridDensity;
   getCardCountInDeck: (cardId: string) => number;
+  getRulingCount?: (card: Card) => number;
   onAddCard: (card: Card) => void;
   onRemoveOneCard: (card: Card) => void;
   onSelectCard: (card: Card, index: number) => void;
@@ -26,6 +27,7 @@ export function CardGrid({
   viewMode,
   gridDensity,
   getCardCountInDeck,
+  getRulingCount,
   onAddCard,
   onRemoveOneCard,
   onSelectCard,
@@ -85,6 +87,7 @@ export function CardGrid({
           {visibleCards.map((card, idx) => {
             const countInDeck = getCardCountInDeck(card.id);
             const isHallRestricted = card.hallOfFame !== '通常';
+            const rulingCount = getRulingCount ? getRulingCount(card) : 0;
 
             return (
               <div
@@ -127,6 +130,11 @@ export function CardGrid({
                           : card.belongingZone === 'gr'
                             ? 'GR'
                             : '外部'}
+                      </span>
+                    )}
+                    {rulingCount > 0 && (
+                      <span className="rounded bg-emerald-700/90 px-1.5 py-0.5 text-[9px] font-bold text-white shadow ring-1 ring-emerald-300/40">
+                        FAQ {rulingCount}
                       </span>
                     )}
                   </div>
@@ -194,6 +202,7 @@ export function CardGrid({
         <div className="w-full min-w-0 space-y-1.5">
           {visibleCards.map((card, idx) => {
             const countInDeck = getCardCountInDeck(card.id);
+            const rulingCount = getRulingCount ? getRulingCount(card) : 0;
             const zoneBadge =
               card.belongingZone === 'hyperSpatial'
                 ? '超次元'
@@ -254,6 +263,11 @@ export function CardGrid({
                     {zoneBadge && (
                       <span className="shrink-0 rounded bg-sky-500/20 px-1 py-0.5 text-[9px] font-bold text-sky-400">
                         {zoneBadge}
+                      </span>
+                    )}
+                    {rulingCount > 0 && (
+                      <span className="shrink-0 rounded bg-emerald-600/20 px-1 py-0.5 text-[9px] font-bold text-emerald-600 dark:text-emerald-400">
+                        FAQ {rulingCount}
                       </span>
                     )}
                     {card.hallOfFame !== '通常' && (

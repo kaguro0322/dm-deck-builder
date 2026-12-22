@@ -55,6 +55,7 @@ interface DeckPanelProps {
   onSaveDeck: (asCopy?: boolean) => void;
   onOpenExport: () => void;
   onSelectCard: (card: Card) => void;
+  getRulingCount?: (card: Card) => number;
 }
 
 /**
@@ -81,6 +82,7 @@ export function DeckPanel({
   onSaveDeck,
   onOpenExport,
   onSelectCard,
+  getRulingCount,
 }: DeckPanelProps) {
   const [viewMode, setViewMode] = useState<'visual' | 'list'>('visual');
   const [warningsExpanded, setWarningsExpanded] = useState(false);
@@ -355,6 +357,7 @@ export function DeckPanel({
               const card = cardMap.get(entry.cardId);
               if (!card) return null;
               const isTrump = deck.trumpCardId === card.id;
+              const rulingCount = getRulingCount ? getRulingCount(card) : 0;
 
               return (
                 <div
@@ -402,6 +405,18 @@ export function DeckPanel({
                     <span className="pointer-events-none absolute right-1 bottom-1 rounded-md bg-black/80 px-1.5 py-0.5 text-xs font-extrabold text-white ring-1 ring-white/20">
                       ×{entry.count}
                     </span>
+
+                    {/* 公式FAQバッジ */}
+                    {rulingCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => onSelectCard(card)}
+                        className="absolute bottom-1 left-1 rounded bg-emerald-700/90 px-1.5 py-0.5 text-[9px] font-bold text-white shadow ring-1 ring-emerald-300/40 hover:bg-emerald-600"
+                        title={`このカードの公式裁定（${rulingCount}件）を見る`}
+                      >
+                        FAQ {rulingCount}
+                      </button>
+                    )}
 
                     {/* 別画像設定ボタン */}
                     <button
@@ -464,6 +479,7 @@ export function DeckPanel({
               const card = cardMap.get(entry.cardId);
               if (!card) return null;
               const isTrump = deck.trumpCardId === card.id;
+              const rulingCount = getRulingCount ? getRulingCount(card) : 0;
 
               return (
                 <div
@@ -506,6 +522,11 @@ export function DeckPanel({
                       <span className="font-mono">{card.id}</span>
                       {entry.customImageUrl && (
                         <span className="text-indigo-400">別画像</span>
+                      )}
+                      {rulingCount > 0 && (
+                        <span className="rounded bg-emerald-600/20 px-1 py-0.2 font-bold text-emerald-600 dark:text-emerald-400">
+                          FAQ {rulingCount}
+                        </span>
                       )}
                     </div>
                   </button>

@@ -6,6 +6,7 @@ import {
   Layers,
   Loader2,
   RefreshCw,
+  Scale,
 } from 'lucide-react';
 import { AnalyticsPanel } from './components/AnalyticsPanel';
 import { CardDetailModal } from './components/CardDetailModal';
@@ -17,12 +18,18 @@ import { Header } from './components/Header';
 import { MobileNav, type MobileTabKey } from './components/MobileNav';
 import { MyDecksPanel } from './components/MyDecksPanel';
 import {
+  RulingSearchPanel,
+  type ExternalRulingRequest,
+  type RulingSubTab,
+} from './components/RulingSearchPanel';
+import {
   SearchPanel,
   type GridDensity,
   type SearchViewMode,
 } from './components/SearchPanel';
 import { useCardDatabase } from './hooks/useCardDatabase';
 import { useDeckEditor } from './hooks/useDeckEditor';
+import { useRulebookDatabase } from './hooks/useRulebookDatabase';
 import { useTheme } from './hooks/useTheme';
 import type { Card, CardSearchFilter, DeckData, DeckZoneKey } from './types';
 import { createEmptyFilter, searchCards } from './utils/cardSearch';
@@ -32,8 +39,9 @@ import {
   getZoneCardCount,
   validateDeck,
 } from './utils/deckRules';
+import { getRulingCountForCard } from './utils/rulebookParser';
 
-type DesktopRightTab = 'deck' | 'analytics' | 'saved';
+type DesktopRightTab = 'deck' | 'analytics' | 'rulings' | 'saved';
 
 /**
  * DM デッキビルダー メインアプリケーション
@@ -41,6 +49,7 @@ type DesktopRightTab = 'deck' | 'analytics' | 'saved';
 export function App() {
   const { theme, toggleTheme } = useTheme();
   const db = useCardDatabase();
+  const rulebookDb = useRulebookDatabase();
   const editor = useDeckEditor(db.cardMap);
 
   const [filter, setFilter] = useState<CardSearchFilter>(() =>
@@ -53,6 +62,17 @@ export function App() {
   const [mobileTab, setMobileTab] = useState<MobileTabKey>('search');
   const [desktopRightTab, setDesktopRightTab] =
     useState<DesktopRightTab>('deck');
+  const [externalRulingReq, setExternalRulingReq] =
+    useState<ExternalRulingRequest | null>(null);
+
+  const handleOpenRulingSearch = useCallback(
+    (mode: RulingSubTab, query: string) => {
+      setExternalRulingReq({ mode, query, nonce: Date.now() });
+      setDesktopRightTab('rulings');
+      setMobileTab('rulings');
+    },
+    [],
+  );
 
   // モーダル状態
   const [detailState, setDetailState] = useState<{
@@ -196,6 +216,10 @@ export function App() {
         syncing={db.syncing}
         onSync={handleSync}
         onOpenImport={() => setImportOpen(true)}
+        onOpenRulings={() => {
+          setDesktopRightTab('rulings');
+          setMobileTab('rulings');
+        }}
         theme={theme}
         onToggleTheme={toggleTheme}
       />
@@ -242,6 +266,9 @@ export function App() {
               viewMode={searchViewMode}
               gridDensity={gridDensity}
               getCardCountInDeck={editor.getCardCountInDeck}
+              getRulingCount={(card) =>
+                getRulingCountForCard(rulebookDb.rulebook, card)
+              }
               onAddCard={(card) => {
                 const prevZone = editor.activeZone;
                 const addedZone = editor.addCard(card);
@@ -264,11 +291,11 @@ export function App() {
           }`}
         >
           {/* PC向け右ペイン切替タブ */}
-          <div className="hidden grid-cols-3 border-b border-slate-200 bg-white p-1.5 text-xs font-bold lg:grid dark:border-slate-800 dark:bg-slate-900">
+          <div className="hidden grid-cols-4 border-b border-slate-200 bg-white p-1.5 text-xs font-bold lg:grid dark:border-slate-800 dark:bg-slate-900">
             <button
               type="button"
               onClick={() => setDesktopRightTab('deck')}
-              className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-1.5 transition ${
+              className={`inline-flex items-center justify-center gap-1 rounded-lg py-1.5 transition ${
                 desktopRightTab === 'deck'
                   ? 'bg-indigo-600 text-white shadow-xs'
                   : 'text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800'
@@ -280,26 +307,38 @@ export function App() {
             <button
               type="button"
               onClick={() => setDesktopRightTab('analytics')}
-              className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-1.5 transition ${
+              className={`inline-flex items-center justify-center gap-1 rounded-lg py-1.5 transition ${
                 desktopRightTab === 'analytics'
                   ? 'bg-indigo-600 text-white shadow-xs'
                   : 'text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800'
               }`}
             >
               <BarChart3 className="h-3.5 w-3.5" />
-              分析・グラフ
+              分析
+            </button>
+            <button
+              type="button"
+              onClick={() => setDesktopRightTab('rulings')}
+              className={`inline-flex items-center justify-center gap-1 rounded-lg py-1.5 transition ${
+                desktopRightTab === 'rulings'
+                  ? 'bg-indigo-600 text-white shadow-xs'
+                  : 'text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800'
+              }`}
+            >
+              <Scale className="h-3.5 w-3.5" />
+              裁定・ルール
             </button>
             <button
               type="button"
               onClick={() => setDesktopRightTab('saved')}
-              className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-1.5 transition ${
+              className={`inline-flex items-center justify-center gap-1 rounded-lg py-1.5 transition ${
                 desktopRightTab === 'saved'
                   ? 'bg-indigo-600 text-white shadow-xs'
                   : 'text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800'
               }`}
             >
               <FolderHeart className="h-3.5 w-3.5" />
-              マイデッキ ({editor.savedDecks.length})
+              保存 ({editor.savedDecks.length})
             </button>
           </div>
 
@@ -332,6 +371,9 @@ export function App() {
               onSelectCard={(card) =>
                 setDetailState({ card, searchIndex: null })
               }
+              getRulingCount={(card) =>
+                getRulingCountForCard(rulebookDb.rulebook, card)
+              }
             />
           </div>
 
@@ -342,6 +384,26 @@ export function App() {
             } ${desktopRightTab === 'analytics' ? 'lg:flex' : 'lg:hidden'}`}
           >
             <AnalyticsPanel deck={editor.deck} cardMap={db.cardMap} />
+          </div>
+
+          {/* 裁定・ルール検索タブ */}
+          <div
+            className={`min-h-0 flex-1 flex-col pb-16 lg:pb-0 ${
+              mobileTab === 'rulings' ? 'flex' : 'hidden'
+            } ${desktopRightTab === 'rulings' ? 'lg:flex' : 'lg:hidden'}`}
+          >
+            <RulingSearchPanel
+              rulebook={rulebookDb.rulebook}
+              loading={rulebookDb.loading}
+              error={rulebookDb.error}
+              onReload={rulebookDb.reload}
+              deck={editor.deck}
+              cardMap={db.cardMap}
+              onSelectCard={(card) =>
+                setDetailState({ card, searchIndex: null })
+              }
+              externalRequest={externalRulingReq}
+            />
           </div>
 
           {/* マイデッキタブ */}
@@ -439,6 +501,8 @@ export function App() {
           editor.deck.trumpCardId === detailState.card.id
         }
         onToggleTrump={editor.toggleTrumpCard}
+        rulebook={rulebookDb.rulebook}
+        onOpenRulingSearch={handleOpenRulingSearch}
       />
 
       {/* CSV出力・共有モーダル */}

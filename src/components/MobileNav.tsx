@@ -1,8 +1,8 @@
-import { BarChart3, FolderHeart, Layers, Search } from 'lucide-react';
+import { BarChart3, FolderHeart, Layers, Scale, Search } from 'lucide-react';
 import { ZONE_MAP } from '../config/appConfig';
 import type { DeckZoneKey } from '../types';
 
-export type MobileTabKey = 'search' | 'deck' | 'analytics' | 'saved';
+export type MobileTabKey = 'search' | 'deck' | 'analytics' | 'rulings' | 'saved';
 
 interface MobileNavProps {
   activeTab: MobileTabKey;
@@ -62,7 +62,7 @@ export function MobileNav({
       )}
 
       {/* 下部固定タブバー */}
-      <nav className="pb-safe grid grid-cols-4 border-t border-slate-200 bg-white/95 backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/95">
+      <nav className="pb-safe grid grid-cols-5 border-t border-slate-200 bg-white/95 backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/95">
         {(
           [
             { key: 'search', label: 'カード検索', icon: Search },
@@ -74,6 +74,7 @@ export function MobileNav({
               hasAlert: warningCount > 0,
             },
             { key: 'analytics', label: '分析', icon: BarChart3 },
+            { key: 'rulings', label: '裁定', icon: Scale },
             {
               key: 'saved',
               label: 'マイデッキ',
