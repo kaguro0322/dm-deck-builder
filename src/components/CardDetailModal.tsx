@@ -26,6 +26,7 @@ import {
 } from '../utils/rulebookParser';
 import { CardImage } from './CardImage';
 import { CivilizationPills } from './CivilizationBadge';
+import { FormattedCardEffect } from './FormattedCardEffect';
 import type { RulingSubTab } from './RulingSearchPanel';
 
 interface CardDetailModalProps {
@@ -211,8 +212,8 @@ export function CardDetailModal({
 
         {/* コンテンツ本体 */}
         <div className="grid flex-1 grid-cols-1 gap-4 overflow-y-auto p-4 sm:grid-cols-12">
-          {/* 左：カード画像 */}
-          <div className="flex flex-col items-center gap-2 sm:col-span-5">
+          {/* 左：カード画像（PCではスクロール時も固定表示） */}
+          <div className="flex flex-col items-center gap-2 sm:sticky sm:top-0 sm:col-span-5 sm:self-start">
             <div className="aspect-[63/88] w-52 overflow-hidden rounded-xl border border-slate-300 bg-slate-950 shadow-lg sm:w-full dark:border-slate-700">
               <CardImage
                 card={card}
@@ -314,12 +315,13 @@ export function CardDetailModal({
 
             {/* カード効果全文 */}
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950/60">
-              <div className="mb-1 text-[11px] font-bold text-slate-500">
+              <div className="mb-1.5 text-[11px] font-bold text-slate-500">
                 カード効果
               </div>
-              <p className="whitespace-pre-wrap text-xs leading-relaxed text-slate-800 dark:text-slate-200">
-                {card.effect || '（効果テキストなし）'}
-              </p>
+              <FormattedCardEffect
+                effect={card.effect}
+                emptyText="（効果テキストなし）"
+              />
             </div>
 
             {/* 所属ゾーン専用の追加・枚数調整コントロール（操作しやすい位置に配置） */}

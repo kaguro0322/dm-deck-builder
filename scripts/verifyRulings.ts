@@ -12,6 +12,11 @@ import {
   searchFaqs,
 } from '../src/utils/rulebookParser';
 import { normalizeCompactText } from '../src/utils/normalize';
+import {
+  formatCardEffectPlainText,
+  parseCardEffectSections,
+  splitReminderSegments,
+} from '../src/utils/effectFormatter';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -121,6 +126,28 @@ function runRulingVerification() {
   console.log(
     `[6] 総合ルール検索 OK (609検索: ${rule609.length}条 / 保留状態: ${ruleDelay.length}条)`,
   );
+
+  // 6. カード効果フォーマッター検証（改行・選択肢・複数面・注釈分離）
+  const artelSecs = parseCardEffectSections(artel.effect);
+  assert.equal(artelSecs.length, 1);
+  assert.equal(
+    artelSecs[0].lines.length,
+    7,
+    `《アーテル・ゴルギーニ》が7ブロックに分割されること (実際: ${artelSecs[0].lines.length})`,
+  );
+  assert.equal(
+    artelSecs[0].lines.filter((l) => l.kind === 'choice').length,
+    3,
+    '▶選択肢が3件として識別されること',
+  );
+  const remSegs = splitReminderSegments(
+    'EXライフ（このクリーチャーを出す時、シールド化する。）',
+  );
+  assert.equal(remSegs.length, 2);
+  assert.equal(remSegs[1].isReminder, true);
+  assert.equal(splitReminderSegments('W(ダブル)・ブレイカー')[0].isReminder, false);
+  assert.ok(formatCardEffectPlainText(artel.effect).includes('\n  ▶'));
+  console.log('[7] カード効果フォーマッター（能力改行・▶選択肢・注釈分離） OK');
 
   console.log('\n✅ すべての裁定検索・詳細モーダル連動テストに合格しました！');
 }

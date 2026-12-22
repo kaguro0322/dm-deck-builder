@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Minus, Plus, SearchX } from 'lucide-react';
 import type { Card } from '../types';
+import { formatCardEffectPlainText } from '../utils/effectFormatter';
 import { CardImage } from './CardImage';
 import { CivilizationDots } from './CivilizationBadge';
 import type { GridDensity, SearchViewMode } from './SearchPanel';
@@ -287,8 +288,8 @@ export function CardGrid({
                     {card.race ? ` / ${card.race}` : ''}
                   </div>
                   {card.effect && (
-                    <p className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400">
-                      {card.effect}
+                    <p className="mt-0.5 line-clamp-2 whitespace-pre-line text-[11px] leading-snug text-slate-500 dark:text-slate-400">
+                      {formatCardEffectPlainText(card.effect)}
                     </p>
                   )}
                 </div>
