@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="55%" stop-color="#1e1b4b"/>
+      <stop offset="100%" stop-color="#312e81"/>
+    </linearGradient>
+    <linearGradient id="card" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#6366f1"/>
+      <stop offset="50%" stop-color="#a855f7"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <!-- 背面の重なりカード -->
+  <rect x="128" y="96" width="216" height="300" rx="26" fill="#334155" transform="rotate(-9 236 246)" opacity="0.75"/>
+  <!-- 前面メインカード -->
+  <rect x="156" y="106" width="216" height="300" rx="26" fill="url(#card)"/>
+  <rect x="172" y="122" width="184" height="268" rx="18" fill="#0f172a" opacity="0.88"/>
+  <!-- 5文明オーブ -->
+  <circle cx="264" cy="184" r="18" fill="#fac02c"/>
+  <circle cx="320" cy="224" r="18" fill="#1e87e4"/>
+  <circle cx="298" cy="290" r="18" fill="#7a1fa1"/>
+  <circle cx="230" cy="290" r="18" fill="#e43935"/>
+  <circle cx="208" cy="224" r="18" fill="#439f46"/>
+  <!-- DM テキスト -->
+  <text x="264" y="362" text-anchor="middle" font-family="sans-serif" font-weight="900" font-size="44" fill="#f8fafc" letter-spacing="4">DM</text>
+</svg>
