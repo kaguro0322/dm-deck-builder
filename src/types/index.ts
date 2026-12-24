@@ -18,6 +18,35 @@ export type ZoneLabel =
 export type CivilizationKey = '光' | '水' | '闇' | '火' | '自然' | 'ゼロ';
 
 /**
+ * カード面のサイズ区分（通常縦長 / 横長ワイド / 縦長大型）
+ */
+export type CardFaceSize = 'normal' | 'wide' | 'tall';
+
+/**
+ * 複数面カード・ハイパーモード・合体クリーチャーの1面あたりの情報
+ */
+export interface CardFaceInfo {
+  /** 0始まりの面インデックス */
+  index: number;
+  /** UIタブ表示用の簡潔なラベル（例: "第1面", "第2面", "合体後", "ハイパーモード"） */
+  label: string;
+  /** この面のカード名 */
+  name: string;
+  /** この面の画像URL（専用画像がない場合は第1面画像へフォールバック） */
+  imageUrl: string;
+  /** 独自の面画像を持つか */
+  hasDistinctImage: boolean;
+  /** この面の整形済みパワー表示文字列（例: "12,000", "∞", ""） */
+  powerRaw: string;
+  /** この面の数値化パワー */
+  powerNumeric: number | null;
+  /** この面のサイズ区分 */
+  faceSize: CardFaceSize;
+  /** ハイパーモード等の状態変化面か */
+  isHyperMode?: boolean;
+}
+
+/**
  * カード1件の正規化済みデータモデル
  */
 export interface Card {
@@ -45,10 +74,12 @@ export interface Card {
   race: string;
   /** 分解済み種族配列 */
   races: string[];
-  /** パワー生文字列 */
+  /** パワー生文字列（第1面） */
   powerRaw: string;
   /** 数値化パワー（∞ は Infinity、空欄・非数値は null） */
   powerNumeric: number | null;
+  /** 全表面・裏面・ハイパーモードを含む数値化パワー一覧（パワー範囲検索用） */
+  allPowerNumerics: number[];
   /** カード効果全文 */
   effect: string;
   /** 検索用キーワード効果の生文字列 */
@@ -61,8 +92,14 @@ export interface Card {
   rarity: string;
   /** 殿堂区分 */
   hallOfFame: string;
-  /** 公式画像URL */
+  /** 公式画像URL（第1面） */
   imageUrl: string;
+  /** 全カード面情報（単面カードは1要素、2〜4面・ハイパーモード・合体カードは2要素以上） */
+  faces: CardFaceInfo[];
+  /** 切り替え可能な複数面のカード画像を持つか */
+  hasMultiFaceImages: boolean;
+  /** ハイパーモードまたは複数面のパワー情報を持つか */
+  hasMultiFacePower: boolean;
   /** 推定または明示された所属ゾーン */
   belongingZone: DeckZoneKey;
   /** 所属ゾーン日本語ラベル */

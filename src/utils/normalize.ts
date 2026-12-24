@@ -109,6 +109,23 @@ export function parsePowerValue(raw: string): number | null {
 }
 
 /**
+ * パワー文字列を表示用にカンマ整形する（例: "12000" -> "12,000", "9,000" -> "9,000", "∞" -> "∞"）
+ */
+export function formatPowerDisplay(raw: string): string {
+  const trimmed = raw.normalize('NFKC').trim();
+  if (!trimmed) return '';
+  if (trimmed.includes('∞')) return '∞';
+
+  const hasPlus = trimmed.endsWith('+');
+  const numericOnly = trimmed.replace(/,/g, '').replace(/\+$/, '');
+  if (/^-?\d+$/.test(numericOnly)) {
+    const formatted = Number.parseInt(numericOnly, 10).toLocaleString('en-US');
+    return hasPlus ? `${formatted}+` : formatted;
+  }
+  return trimmed;
+}
+
+/**
  * スラッシュ区切り文字列を配列へ分割する（種族・検索用キーワード用）
  */
 export function splitSlashList(raw: string): string[] {

@@ -51,13 +51,13 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2,csv,json}'],
         runtimeCaching: [
           {
-            // カード画像のブラウザキャッシュ（パフォーマンス・通信量節約）
-            urlPattern: /^https:\/\/dm\.takaratomy\.co\.jp\/wp-content\/card\/cardimage\/.*/i,
+            // カード画像のブラウザキャッシュ（公式・合体後外部画像を含む全画像対象）
+            urlPattern: ({ request }) => request.destination === 'image',
             handler: 'CacheFirst',
             options: {
-              cacheName: 'dm-card-images',
+              cacheName: 'dm-card-images-v2',
               expiration: {
-                maxEntries: 600,
+                maxEntries: 800,
                 maxAgeSeconds: 60 * 60 * 24 * 30,
               },
               cacheableResponse: {

@@ -4,9 +4,17 @@ import {
   KNOWN_STANDARD_HEADERS,
   MASTER_SHEET_HEADERS,
 } from '../config/cardSchema';
-import type { Card, DeckZoneKey, MasterOptions, ZoneLabel } from '../types';
+import type {
+  Card,
+  CardFaceInfo,
+  CardFaceSize,
+  DeckZoneKey,
+  MasterOptions,
+  ZoneLabel,
+} from '../types';
 import { parseCsvText } from './csv';
 import {
+  formatPowerDisplay,
   normalizeCardCode,
   normalizeCompactText,
   normalizeSearchText,
@@ -109,7 +117,207 @@ function buildHeaderIndexMap(headers: string[]) {
     id: findIndex(CARD_COLUMN_ALIASES.id),
     imageUrl: findIndex(CARD_COLUMN_ALIASES.imageUrl),
     yomi: findIndex(CARD_COLUMN_ALIASES.yomi),
+    face2ImageUrl: findIndex(CARD_COLUMN_ALIASES.face2ImageUrl),
+    face3ImageUrl: findIndex(CARD_COLUMN_ALIASES.face3ImageUrl),
+    face4ImageUrl: findIndex(CARD_COLUMN_ALIASES.face4ImageUrl),
+    faceSize: findIndex(CARD_COLUMN_ALIASES.faceSize),
+    face2Power: findIndex(CARD_COLUMN_ALIASES.face2Power),
+    face3Power: findIndex(CARD_COLUMN_ALIASES.face3Power),
+    face4Power: findIndex(CARD_COLUMN_ALIASES.face4Power),
     belongingZone: findIndex(CARD_COLUMN_ALIASES.belongingZone),
+  };
+}
+
+/**
+ * 面サイズ文字列（例: "normal/wide/tall"）を配列へ分解する
+ */
+function parseFaceSizes(raw: string): CardFaceSize[] {
+  if (!raw) return [];
+  return raw
+    .split('/')
+    .map((s) => s.trim().toLowerCase())
+    .map((s): CardFaceSize => {
+      if (s === 'wide') return 'wide';
+      if (s === 'tall') return 'tall';
+      return 'normal';
+    });
+}
+
+/**
+ * カードの2〜4面画像・合体後画像・ハイパーモードパワー等を統合した CardFaceInfo[] を構築する
+ */
+function buildCardFacesInfo(params: {
+  name: string;
+  cardType: string;
+  race: string;
+  effect: string;
+  imageUrl: string;
+  powerRaw: string;
+  face2ImageUrl: string;
+  face3ImageUrl: string;
+  face4ImageUrl: string;
+  faceSizeRaw: string;
+  face2Power: string;
+  face3Power: string;
+  face4Power: string;
+}): {
+  faces: CardFaceInfo[];
+  hasMultiFaceImages: boolean;
+  hasMultiFacePower: boolean;
+  allPowerNumerics: number[];
+} {
+  const {
+    name,
+    cardType,
+    race,
+    effect,
+    imageUrl,
+    powerRaw,
+    face2ImageUrl,
+    face3ImageUrl,
+    face4ImageUrl,
+    faceSizeRaw,
+    face2Power,
+    face3Power,
+    face4Power,
+  } = params;
+
+  const faceSizes = parseFaceSizes(faceSizeRaw);
+  const nameParts = name
+    .split(' / ')
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  const extraImages = [face2ImageUrl, face3ImageUrl, face4ImageUrl];
+  const extraPowers = [face2Power, face3Power, face4Power];
+
+  // 第2〜4面で有効な画像またはパワーが何面目まで存在するか判定
+  let maxExtraIndex = -1;
+  for (let i = 0; i < 3; i++) {
+    if (extraImages[i] || extraPowers[i]) {
+      maxExtraIndex = i;
+    }
+  }
+
+  const hasMultiFaceImages = extraImages.some(Boolean);
+  const hasMultiFacePower = extraPowers.some(Boolean);
+
+  // ハイパーモード持ち判定（第2面画像なし・第2面パワーあり・単一カード名）
+  const isHyperModeCard =
+    !hasMultiFaceImages &&
+    Boolean(face2Power) &&
+    (race.includes('超化獣') ||
+      effect.includes('ハイパーモード') ||
+      effect.includes('ハイパー化') ||
+      effect.includes('Zラッシュ') ||
+      nameParts.length === 1);
+
+  const p1Formatted = formatPowerDisplay(powerRaw);
+  const p1Numeric = parsePowerValue(powerRaw);
+
+  const faces: CardFaceInfo[] = [];
+
+  if (maxExtraIndex === -1) {
+    // 通常の単面カード
+    faces.push({
+      index: 0,
+      label: '第1面',
+      name,
+      imageUrl,
+      hasDistinctImage: Boolean(imageUrl),
+      powerRaw: p1Formatted,
+      powerNumeric: p1Numeric,
+      faceSize: faceSizes[0] ?? 'normal',
+    });
+  } else if (isHyperModeCard) {
+    // ハイパーモード等の状態変化カード（画像は1枚だがパワーが変化）
+    faces.push({
+      index: 0,
+      label: '通常',
+      name,
+      imageUrl,
+      hasDistinctImage: Boolean(imageUrl),
+      powerRaw: p1Formatted,
+      powerNumeric: p1Numeric,
+      faceSize: faceSizes[0] ?? 'normal',
+      isHyperMode: false,
+    });
+    const p2Formatted = formatPowerDisplay(face2Power);
+    faces.push({
+      index: 1,
+      label: 'ハイパーモード',
+      name: `${name}（ハイパーモード）`,
+      imageUrl,
+      hasDistinctImage: false,
+      powerRaw: p2Formatted,
+      powerNumeric: parsePowerValue(face2Power),
+      faceSize: faceSizes[1] ?? faceSizes[0] ?? 'normal',
+      isHyperMode: true,
+    });
+  } else {
+    // 2〜4面カード（サイキック・ドラグハート・合体クリーチャー・禁断・零龍等）
+    const totalFaces = maxExtraIndex + 2;
+
+    const isCombinedType =
+      cardType.includes('キング・セル') ||
+      cardType.includes('ディメンジョン呪文') ||
+      cardType.includes('サイキック・スーパー・クリーチャー');
+    const isZeroryu = cardType.includes('零龍');
+    const isKindan = cardType.includes('禁断');
+
+    const getFaceLabel = (idx: number): string => {
+      if (idx === 0) {
+        if (cardType.includes('キング・セル')) return 'セル面';
+        if (isZeroryu) return '儀（表面）';
+        if (isKindan) return '解放前';
+        return '第1面';
+      }
+      if (idx === 1 && totalFaces === 2) {
+        if (isCombinedType) return '合体後';
+        if (isZeroryu) return '卍誕後';
+        if (isKindan) return '禁断解放後';
+      }
+      return `第${idx + 1}面`;
+    };
+
+    for (let idx = 0; idx < totalFaces; idx++) {
+      const faceImg = idx === 0 ? imageUrl : extraImages[idx - 1] || '';
+      const facePowRaw = idx === 0 ? powerRaw : extraPowers[idx - 1] || '';
+      const formattedPow = formatPowerDisplay(facePowRaw);
+      const faceName =
+        nameParts[idx] ??
+        (idx === 0 ? name : `${name}（${getFaceLabel(idx)}）`);
+
+      // 画像もパワーも空の途中面はスキップしない（3D龍解の第2面フォートレスはパワー空でも画像あり）
+      // ただし末尾に画像もパワーもない面は作らない
+      if (idx > 0 && !faceImg && !facePowRaw) continue;
+
+      faces.push({
+        index: idx,
+        label: getFaceLabel(idx),
+        name: faceName,
+        imageUrl: faceImg || imageUrl,
+        hasDistinctImage: idx === 0 ? Boolean(imageUrl) : Boolean(faceImg),
+        powerRaw: formattedPow,
+        powerNumeric: parsePowerValue(facePowRaw),
+        faceSize: faceSizes[idx] ?? 'normal',
+      });
+    }
+  }
+
+  const allPowerNumerics = Array.from(
+    new Set(
+      faces
+        .map((f) => f.powerNumeric)
+        .filter((n): n is number => n !== null),
+    ),
+  );
+
+  return {
+    faces,
+    hasMultiFaceImages,
+    hasMultiFacePower,
+    allPowerNumerics,
   };
 }
 
@@ -179,8 +387,32 @@ export function parseAllCardsCsv(csvText: string): {
     const hallOfFame = getCell(row, idxMap.hallOfFame) || '通常';
     const imageUrl = getCell(row, idxMap.imageUrl);
     const yomi = getCell(row, idxMap.yomi);
+    const face2ImageUrl = getCell(row, idxMap.face2ImageUrl);
+    const face3ImageUrl = getCell(row, idxMap.face3ImageUrl);
+    const face4ImageUrl = getCell(row, idxMap.face4ImageUrl);
+    const faceSizeRaw = getCell(row, idxMap.faceSize);
+    const face2Power = getCell(row, idxMap.face2Power);
+    const face3Power = getCell(row, idxMap.face3Power);
+    const face4Power = getCell(row, idxMap.face4Power);
     const belongingZoneRaw = getCell(row, idxMap.belongingZone);
     const belonging = resolveBelongingZone(belongingZoneRaw, cardType);
+
+    const { faces, hasMultiFaceImages, hasMultiFacePower, allPowerNumerics } =
+      buildCardFacesInfo({
+        name,
+        cardType,
+        race,
+        effect,
+        imageUrl,
+        powerRaw,
+        face2ImageUrl,
+        face3ImageUrl,
+        face4ImageUrl,
+        faceSizeRaw,
+        face2Power,
+        face3Power,
+        face4Power,
+      });
 
     // 未知列の抽出
     const extraFields: Record<string, string> = {};
@@ -208,8 +440,9 @@ export function parseAllCardsCsv(csvText: string): {
       primaryCost,
       race,
       races,
-      powerRaw,
+      powerRaw: formatPowerDisplay(powerRaw),
       powerNumeric,
+      allPowerNumerics,
       effect,
       keywordsRaw,
       keywords,
@@ -217,6 +450,9 @@ export function parseAllCardsCsv(csvText: string): {
       rarity,
       hallOfFame,
       imageUrl,
+      faces,
+      hasMultiFaceImages,
+      hasMultiFacePower,
       belongingZone: belonging.key,
       belongingZoneLabel: ZONE_MAP[belonging.key].label,
       copyLimitOverride,

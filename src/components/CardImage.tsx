@@ -4,7 +4,12 @@ import { buildCivGradient, CivilizationDots } from './CivilizationBadge';
 
 interface CardImageProps {
   card: Card;
+  /** 第1面のカスタム画像URL（任意） */
   customImageUrl?: string;
+  /** 表示する面のインデックス（0始まり。省略時は第1面） */
+  faceIndex?: number;
+  /** 画像のフィット方式（一覧サムネイルは cover、詳細表示は contain 推奨） */
+  fit?: 'cover' | 'contain';
   className?: string;
   eager?: boolean;
   compactFallback?: boolean;
@@ -12,17 +17,27 @@ interface CardImageProps {
 
 /**
  * カード画像表示コンポーネント
- * - referrerPolicy="no-referrer" で公式画像サーバーからの読み込み安定性を確保
+ * - 複数面（第1〜4面・合体後）の画像切替に対応
+ * - referrerPolicy="no-referrer" で公式・外部画像サーバーからの読み込み安定性を確保
  * - 読み込み失敗・URL空欄時は文明グラデーションのフォールバックカードUIを自動表示
  */
 export function CardImage({
   card,
   customImageUrl,
+  faceIndex = 0,
+  fit = 'cover',
   className = '',
   eager = false,
   compactFallback = false,
 }: CardImageProps) {
-  const src = customImageUrl?.trim() || card.imageUrl;
+  const face = card.faces[faceIndex] ?? card.faces[0];
+  const src =
+    faceIndex === 0 && customImageUrl?.trim()
+      ? customImageUrl.trim()
+      : face?.imageUrl || card.imageUrl;
+  const displayName = face?.name || card.name;
+  const displayPower = face?.powerRaw || card.powerRaw;
+
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -47,12 +62,12 @@ export function CardImage({
             compactFallback ? 'line-clamp-2 text-[10px]' : 'line-clamp-3 text-xs'
           }`}
         >
-          {card.name}
+          {displayName}
         </div>
         {!compactFallback && (
           <div className="relative z-10 flex items-center justify-between text-[10px] text-slate-200/90">
             <span className="truncate">{card.cardType}</span>
-            {card.powerRaw && <span className="font-mono">{card.powerRaw}</span>}
+            {displayPower && <span className="font-mono">{displayPower}</span>}
           </div>
         )}
       </div>
@@ -62,12 +77,12 @@ export function CardImage({
   return (
     <img
       src={src}
-      alt={card.name}
+      alt={displayName}
       loading={eager ? 'eager' : 'lazy'}
       decoding="async"
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}
-      className={`block object-cover select-none ${className}`}
+      className={`block select-none ${fit === 'contain' ? 'object-contain' : 'object-cover'} ${className}`}
     />
   );
 }

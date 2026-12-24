@@ -185,23 +185,19 @@ export function searchCards(cards: Card[], filter: CardSearchFilter): Card[] {
       if (!inRange) continue;
     }
 
-    // 7. パワー範囲（∞ やマイナス値にも対応）
+    // 7. パワー範囲（第1面〜第4面・ハイパーモードのいずれかが範囲内ならヒット。∞・マイナス値対応）
     if (hasPowerFilter) {
-      if (card.powerNumeric === null) continue;
-      if (
-        minPower !== null &&
-        !Number.isNaN(minPower) &&
-        card.powerNumeric < minPower
-      ) {
-        continue;
-      }
-      if (
-        maxPower !== null &&
-        !Number.isNaN(maxPower) &&
-        card.powerNumeric > maxPower
-      ) {
-        continue;
-      }
+      if (card.allPowerNumerics.length === 0) continue;
+      const powerInRange = card.allPowerNumerics.some((p) => {
+        if (minPower !== null && !Number.isNaN(minPower) && p < minPower) {
+          return false;
+        }
+        if (maxPower !== null && !Number.isNaN(maxPower) && p > maxPower) {
+          return false;
+        }
+        return true;
+      });
+      if (!powerInRange) continue;
     }
 
     // 8. 多色モード

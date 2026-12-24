@@ -127,9 +127,11 @@ export function useCardDatabase(): CardDatabaseState {
           );
           setLoading(false);
 
-          // キャッシュ有効期限を過ぎていたらバックグラウンドで静かに最新化
+          // 旧スキーマキャッシュ（第2面_画像URL列がまだ無いキャッシュ）または有効期限切れ時は自動で最新同期
+          const hasMultiFaceSchema =
+            cached.cardsCsv.slice(0, 1000).includes('第2面_画像URL');
           const elapsed = Date.now() - new Date(cached.syncedAt).getTime();
-          if (elapsed > SPREADSHEET_CONFIG.autoSyncIntervalMs) {
+          if (!hasMultiFaceSchema || elapsed > SPREADSHEET_CONFIG.autoSyncIntervalMs) {
             void syncFromSpreadsheet(true);
           }
           return;

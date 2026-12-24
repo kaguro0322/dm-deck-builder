@@ -6,10 +6,13 @@ import {
   ChevronRight,
   ChevronUp,
   ExternalLink,
+  Maximize2,
   Minus,
   Plus,
+  RotateCw,
   Scale,
   Search,
+  Sparkles,
   Star,
   X,
 } from 'lucide-react';
@@ -98,6 +101,8 @@ export function CardDetailModal({
   onOpenRulingSearch,
 }: CardDetailModalProps) {
   const touchStartX = useRef<number | null>(null);
+  const [activeFaceIndex, setActiveFaceIndex] = useState(0);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
   const [expandedFaqIds, setExpandedFaqIds] = useState<Record<string, boolean>>({});
   const [expandedHintIds, setExpandedHintIds] = useState<Record<string, boolean>>({});
 
@@ -110,7 +115,12 @@ export function CardDetailModal({
     [rulebook, card],
   );
 
-  // カード切替時：先頭の公式FAQだけ開いた状態にリセット
+  // カード切替時：面選択とライトボックスをリセットし、先頭の公式FAQだけ開いた状態にする
+  useEffect(() => {
+    setActiveFaceIndex(0);
+    setLightboxOpen(false);
+  }, [card?.id]);
+
   useEffect(() => {
     if (!card) return;
     if (cardRulings.length > 0) {
@@ -124,21 +134,56 @@ export function CardDetailModal({
   useEffect(() => {
     if (!card) return;
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        if (lightboxOpen) {
+          setLightboxOpen(false);
+        } else {
+          onClose();
+        }
+        return;
+      }
+      if (lightboxOpen) {
+        if (
+          (e.key === ' ' || e.key === 'f' || e.key === 'F') &&
+          card.faces.length > 1
+        ) {
+          e.preventDefault();
+          setActiveFaceIndex((prev) => (prev + 1) % card.faces.length);
+        }
+        return;
+      }
       if (e.key === 'ArrowLeft' && canPrev) onPrev();
       if (e.key === 'ArrowRight' && canNext) onNext();
+      if ((e.key === 'f' || e.key === 'F') && card.faces.length > 1) {
+        setActiveFaceIndex((prev) => (prev + 1) % card.faces.length);
+      }
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [card, canPrev, canNext, onClose, onPrev, onNext]);
+  }, [card, canPrev, canNext, lightboxOpen, onClose, onPrev, onNext]);
 
   if (!card) return null;
+
+  const faces = card.faces;
+  const safeFaceIdx = Math.min(activeFaceIndex, Math.max(0, faces.length - 1));
+  const activeFace = faces[safeFaceIdx] ?? faces[0];
+  const hasMultipleFaces = faces.length > 1;
+  const isWideLike =
+    activeFace?.faceSize === 'wide' ||
+    (safeFaceIdx > 0 &&
+      (card.cardType.includes('キング・セル') ||
+        card.cardType.includes('サイキック・スーパー・クリーチャー')));
 
   const extraEntries = Object.entries(card.extraFields);
   const targetZone = card.belongingZone;
   const targetZoneConfig = ZONE_MAP[targetZone];
   const countInTargetZone = getCountInZone(targetZone, card.id);
   const primarySearchName = card.name.split(' / ')[0]?.trim() || card.name;
+
+  const cycleFace = () => {
+    if (!hasMultipleFaces) return;
+    setActiveFaceIndex((prev) => (prev + 1) % faces.length);
+  };
 
   const toggleFaq = (qaId: string) => {
     setExpandedFaqIds((prev) => ({ ...prev, [qaId]: !prev[qaId] }));
@@ -160,7 +205,7 @@ export function CardDetailModal({
           touchStartX.current = e.touches[0]?.clientX ?? null;
         }}
         onTouchEnd={(e) => {
-          if (touchStartX.current === null) return;
+          if (lightboxOpen || touchStartX.current === null) return;
           const endX = e.changedTouches[0]?.clientX ?? touchStartX.current;
           const diff = endX - touchStartX.current;
           touchStartX.current = null;
@@ -172,13 +217,15 @@ export function CardDetailModal({
         <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-4 py-3 dark:border-slate-800">
           <div className="min-w-0">
             <h2 className="truncate text-sm font-bold text-slate-900 sm:text-base dark:text-white">
-              {card.name}
+              {hasMultipleFaces && activeFace?.name ? activeFace.name : card.name}
             </h2>
-            {card.yomi && (
+            {(hasMultipleFaces && activeFace?.name !== card.name) || card.yomi ? (
               <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
-                {card.yomi}
+                {hasMultipleFaces && activeFace?.name !== card.name
+                  ? card.name
+                  : card.yomi}
               </p>
-            )}
+            ) : null}
           </div>
           <div className="flex shrink-0 items-center gap-1">
             <button
@@ -212,22 +259,98 @@ export function CardDetailModal({
 
         {/* コンテンツ本体 */}
         <div className="grid flex-1 grid-cols-1 gap-4 overflow-y-auto p-4 sm:grid-cols-12">
-          {/* 左：カード画像（PCではスクロール時も固定表示） */}
-          <div className="flex flex-col items-center gap-2 sm:sticky sm:top-0 sm:col-span-5 sm:self-start">
-            <div className="aspect-[63/88] w-52 overflow-hidden rounded-xl border border-slate-300 bg-slate-950 shadow-lg sm:w-full dark:border-slate-700">
-              <CardImage
-                card={card}
-                customImageUrl={customImageUrl}
-                className="h-full w-full"
-                eager
-              />
+          {/* 左：カード画像＆面切替（PCではスクロール時も固定表示） */}
+          <div className="flex flex-col items-center gap-2.5 sm:sticky sm:top-0 sm:col-span-5 sm:self-start">
+            {/* 複数面 / ハイパーモード / 合体後 切替タブ */}
+            {hasMultipleFaces && (
+              <div className="flex w-full flex-wrap items-center justify-center gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-950">
+                {faces.map((f, idx) => {
+                  const active = idx === safeFaceIdx;
+                  return (
+                    <button
+                      key={f.index}
+                      type="button"
+                      onClick={() => setActiveFaceIndex(idx)}
+                      className={`inline-flex flex-1 items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-bold whitespace-nowrap transition active:scale-95 ${
+                        active
+                          ? f.isHyperMode
+                            ? 'bg-gradient-to-r from-amber-500 to-rose-500 text-white shadow-sm'
+                            : 'bg-indigo-600 text-white shadow-sm'
+                          : 'text-slate-600 hover:bg-slate-200/70 dark:text-slate-400 dark:hover:bg-slate-800'
+                      }`}
+                    >
+                      {f.isHyperMode && <Sparkles className="h-3 w-3" />}
+                      {f.label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* カード画像表示枠（横長・大型・合体後画像も見切れずに全体表示） */}
+            <div
+              className={`group relative w-full overflow-hidden rounded-xl border bg-slate-950 shadow-lg transition-all ${
+                activeFace?.isHyperMode
+                  ? 'border-amber-400 ring-2 ring-amber-400/40'
+                  : 'border-slate-300 dark:border-slate-700'
+              } ${
+                isWideLike
+                  ? 'aspect-[4/3] max-w-full'
+                  : 'aspect-[63/88] w-56 sm:w-full'
+              }`}
+            >
+              <button
+                type="button"
+                onClick={() => setLightboxOpen(true)}
+                className="flex h-full w-full items-center justify-center p-1"
+                title="タップして画像を拡大表示"
+              >
+                <CardImage
+                  card={card}
+                  customImageUrl={customImageUrl}
+                  faceIndex={safeFaceIdx}
+                  fit="contain"
+                  className="h-full w-full"
+                  eager
+                />
+              </button>
+
+              {activeFace?.isHyperMode && (
+                <div className="pointer-events-none absolute top-2 left-2 inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-amber-500 to-rose-500 px-2.5 py-0.5 text-[10px] font-extrabold text-white shadow">
+                  <Sparkles className="h-3 w-3" />
+                  ハイパーモード
+                </div>
+              )}
+
+              <div className="absolute right-2 bottom-2 flex items-center gap-1.5">
+                {card.hasMultiFaceImages && (
+                  <button
+                    type="button"
+                    onClick={cycleFace}
+                    className="inline-flex items-center gap-1 rounded-full bg-indigo-600/95 px-2.5 py-1 text-[11px] font-bold text-white shadow-md backdrop-blur-xs transition hover:bg-indigo-500 active:scale-95"
+                    title="次の面へ切り替え (F)"
+                  >
+                    <RotateCw className="h-3.5 w-3.5" />
+                    面切替
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setLightboxOpen(true)}
+                  className="flex h-7 w-7 items-center justify-center rounded-full bg-black/75 text-white shadow-md backdrop-blur-xs transition hover:bg-black active:scale-95"
+                  title="画像を大きく見る"
+                  aria-label="画像を拡大表示"
+                >
+                  <Maximize2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
             </div>
 
             {countInTargetZone > 0 && (
               <button
                 type="button"
                 onClick={() => onToggleTrump(card.id)}
-                className={`inline-flex w-full max-w-52 items-center justify-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition sm:max-w-none ${
+                className={`inline-flex w-full max-w-56 items-center justify-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition sm:max-w-none ${
                   isTrump
                     ? 'border-amber-400 bg-amber-400/20 text-amber-300'
                     : 'border-slate-300 bg-slate-100 text-slate-700 hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
@@ -249,9 +372,16 @@ export function CardDetailModal({
               <span className="rounded-full bg-slate-200 px-2.5 py-0.5 text-xs font-bold text-slate-800 dark:bg-slate-800 dark:text-slate-200">
                 コスト {card.costRaw || '-'}
               </span>
-              {card.powerRaw && (
-                <span className="rounded-full bg-slate-200 px-2.5 py-0.5 text-xs font-bold text-slate-800 dark:bg-slate-800 dark:text-slate-200">
-                  パワー {card.powerRaw}
+              {activeFace?.powerRaw && (
+                <span
+                  className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                    activeFace.isHyperMode
+                      ? 'bg-gradient-to-r from-amber-500 to-rose-500 text-white shadow-xs'
+                      : 'bg-slate-200 text-slate-800 dark:bg-slate-800 dark:text-slate-200'
+                  }`}
+                >
+                  {hasMultipleFaces ? `${activeFace.label} ` : ''}パワー{' '}
+                  {activeFace.powerRaw}
                 </span>
               )}
               {card.hallOfFame !== '通常' && (
@@ -265,6 +395,47 @@ export function CardDetailModal({
                 </span>
               )}
             </div>
+
+            {/* 複数面・ハイパーモードの面別パワー一覧（クリックでその面へ切替） */}
+            {hasMultipleFaces && (
+              <div className="rounded-xl border border-indigo-500/30 bg-indigo-500/5 p-2.5">
+                <div className="mb-1.5 text-[10px] font-bold text-indigo-600 dark:text-indigo-400">
+                  各面の詳細（タップして画像・パワー切替）
+                </div>
+                <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                  {faces.map((f, idx) => {
+                    const active = idx === safeFaceIdx;
+                    return (
+                      <button
+                        key={f.index}
+                        type="button"
+                        onClick={() => setActiveFaceIndex(idx)}
+                        className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-left text-xs transition ${
+                          active
+                            ? 'border-indigo-500 bg-indigo-600/15 font-bold text-slate-900 dark:text-white'
+                            : 'border-slate-200 bg-white text-slate-700 hover:border-indigo-400 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300'
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1 text-[10px] font-bold text-indigo-500 dark:text-indigo-400">
+                            <span>{f.label}</span>
+                            {f.faceSize !== 'normal' && (
+                              <span className="rounded bg-slate-200 px-1 text-[9px] text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                                {f.faceSize === 'wide' ? '横長' : '大型'}
+                              </span>
+                            )}
+                          </div>
+                          <div className="truncate text-[11px]">{f.name}</div>
+                        </div>
+                        <div className="shrink-0 font-mono text-xs font-extrabold text-slate-900 dark:text-slate-100">
+                          {f.powerRaw ? `P ${f.powerRaw}` : '-'}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs dark:border-slate-800 dark:bg-slate-950/60">
               <div>
@@ -594,6 +765,77 @@ export function CardDetailModal({
           </div>
         </div>
       </div>
+
+      {/* フルスクリーン拡大ライトボックス（横長・合体・3D龍解カードの細部確認用） */}
+      {lightboxOpen && (
+        <div
+          className="fixed inset-0 z-[60] flex flex-col items-center justify-center gap-3 bg-black/92 p-4 backdrop-blur-sm"
+          onClick={(e) => {
+            e.stopPropagation();
+            setLightboxOpen(false);
+          }}
+        >
+          <div
+            className="flex w-full max-w-4xl items-center justify-between gap-2 text-white"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="min-w-0">
+              <div className="truncate text-sm font-bold">
+                {activeFace?.name || card.name}
+              </div>
+              {activeFace?.powerRaw && (
+                <div className="text-xs text-slate-300">
+                  {activeFace.label} ・ パワー {activeFace.powerRaw}
+                </div>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => setLightboxOpen(false)}
+              className="rounded-full bg-white/15 p-2 text-white hover:bg-white/25"
+              aria-label="拡大表示を閉じる"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+
+          <div
+            className="flex max-h-[75dvh] w-full max-w-4xl flex-1 items-center justify-center"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <CardImage
+              card={card}
+              customImageUrl={customImageUrl}
+              faceIndex={safeFaceIdx}
+              fit="contain"
+              className="max-h-[75dvh] max-w-full rounded-xl shadow-2xl"
+              eager
+            />
+          </div>
+
+          {hasMultipleFaces && (
+            <div
+              className="flex flex-wrap items-center justify-center gap-2"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {faces.map((f, idx) => (
+                <button
+                  key={f.index}
+                  type="button"
+                  onClick={() => setActiveFaceIndex(idx)}
+                  className={`rounded-full px-4 py-1.5 text-xs font-bold transition ${
+                    idx === safeFaceIdx
+                      ? 'bg-indigo-600 text-white shadow-lg ring-2 ring-white/40'
+                      : 'bg-white/15 text-slate-200 hover:bg-white/25'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

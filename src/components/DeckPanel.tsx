@@ -401,6 +401,15 @@ export function DeckPanel({
                       />
                     </button>
 
+                    {/* 複数面バッジ */}
+                    {card.hasMultiFaceImages && (
+                      <span className="pointer-events-none absolute bottom-1 left-1 rounded bg-indigo-950/90 px-1 py-0.5 text-[9px] font-bold text-indigo-200 ring-1 ring-indigo-400/40">
+                        {card.faces.some((f) => f.label === '合体後')
+                          ? '合体'
+                          : `${card.faces.length}面`}
+                      </span>
+                    )}
+
                     {/* 枚数バッジ */}
                     <span className="pointer-events-none absolute right-1 bottom-1 rounded-md bg-black/80 px-1.5 py-0.5 text-xs font-extrabold text-white ring-1 ring-white/20">
                       ×{entry.count}

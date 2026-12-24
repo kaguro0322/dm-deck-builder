@@ -138,6 +138,13 @@ export function CardGrid({
                         FAQ {rulingCount}
                       </span>
                     )}
+                    {card.hasMultiFaceImages && (
+                      <span className="rounded bg-indigo-950/90 px-1.5 py-0.5 text-[9px] font-bold text-indigo-200 shadow ring-1 ring-indigo-400/40">
+                        {card.faces.some((f) => f.label === '合体後')
+                          ? '合体'
+                          : `${card.faces.length}面`}
+                      </span>
+                    )}
                   </div>
 
                   {/* デッキ採用枚数バッジ */}
@@ -271,6 +278,13 @@ export function CardGrid({
                         FAQ {rulingCount}
                       </span>
                     )}
+                    {card.hasMultiFaceImages && (
+                      <span className="shrink-0 rounded bg-indigo-500/20 px-1 py-0.5 text-[9px] font-bold text-indigo-500 dark:text-indigo-400">
+                        {card.faces.some((f) => f.label === '合体後')
+                          ? '合体'
+                          : `${card.faces.length}面`}
+                      </span>
+                    )}
                     {card.hallOfFame !== '通常' && (
                       <span className="shrink-0 rounded bg-amber-600/90 px-1 py-0.5 text-[9px] font-bold text-white">
                         {card.hallOfFame.includes('プレミアム')
@@ -283,7 +297,14 @@ export function CardGrid({
                   </div>
                   <div className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400">
                     コスト:{card.costRaw || '-'}
-                    {card.powerRaw ? ` / P:${card.powerRaw}` : ''}
+                    {card.hasMultiFacePower
+                      ? ` / P:${card.faces
+                          .map((f) => f.powerRaw)
+                          .filter(Boolean)
+                          .join('→')}`
+                      : card.powerRaw
+                        ? ` / P:${card.powerRaw}`
+                        : ''}
                     {card.cardType ? ` / ${card.cardType}` : ''}
                     {card.race ? ` / ${card.race}` : ''}
                   </div>

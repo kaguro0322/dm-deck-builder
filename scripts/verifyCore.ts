@@ -13,7 +13,7 @@ import { createNewEmptyDeck } from '../src/hooks/useDeckEditor';
  */
 function runVerification() {
   const scratchCsv =
-    'C:\\Users\\GENZ-\\.gemini\\antigravity\\brain\\1445dd53-8fc2-4a68-b7f6-2626d307af50\\scratch\\all_cards.csv';
+    'C:\\Users\\GENZ-\\.gemini\\antigravity\\brain\\1445dd53-8fc2-4a68-b7f6-2626d307af50\\scratch\\all_cards_v2.csv';
   const csvText = fs.readFileSync(scratchCsv, 'utf8');
 
   // 1. 全カードパース検証
@@ -29,6 +29,53 @@ function runVerification() {
   const options = buildMasterOptions(parsed.cards);
   assert.ok(options.keywords.length > 50, 'キーワード候補が生成されていること');
   assert.ok(options.setNames.length > 50, '収録弾候補が生成されていること');
+
+  // 1.5 複数面画像・合体後画像・ハイパーモードパワー・内部メタ列除外の検証
+  assert.equal(
+    parsed.extraHeaders.length,
+    0,
+    `内部管理メタ列が extraHeaders へ混入しないこと（実際: ${JSON.stringify(parsed.extraHeaders)}）`,
+  );
+
+  // 3D龍解ドラグハート（バトライ刃/バトライ閣/バトライ武神）
+  const batorai = cardMap.get('11e4');
+  assert.ok(batorai, 'バトライ刃が存在すること');
+  assert.equal(batorai.hasMultiFaceImages, true);
+  assert.equal(batorai.faces.length, 3);
+  assert.equal(batorai.faces[1].faceSize, 'wide');
+  assert.equal(batorai.faces[2].faceSize, 'tall');
+  assert.equal(batorai.faces[2].powerRaw, '12,000');
+
+  // 合体クリーチャー（王の覇気 / 新世界王 ヴォルゼオス・バラモルド）
+  const volzeos = cardMap.get('22d1');
+  assert.ok(volzeos, '王の覇気 / ヴォルゼオス・バラモルドが存在すること');
+  assert.equal(volzeos.hasMultiFaceImages, true);
+  assert.equal(volzeos.faces.length, 2);
+  assert.equal(volzeos.faces[1].label, '合体後');
+  assert.ok(volzeos.faces[1].imageUrl.startsWith('https://'));
+
+  // ハイパーモード（光喜神官 ジョナス: 通常 6,000 / ハイパー 9,000）
+  const jonas = cardMap.get('279e');
+  assert.ok(jonas, '光喜神官 ジョナスが存在すること');
+  assert.equal(jonas.hasMultiFaceImages, false);
+  assert.equal(jonas.hasMultiFacePower, true);
+  assert.equal(jonas.faces.length, 2);
+  assert.equal(jonas.faces[0].powerRaw, '6,000');
+  assert.equal(jonas.faces[1].label, 'ハイパーモード');
+  assert.equal(jonas.faces[1].powerRaw, '9,000');
+
+  // ハイパーモード時のパワー（9,000）でパワー範囲検索にヒットすること
+  const fHyperPower = createEmptyFilter();
+  fHyperPower.minPower = '9000';
+  fHyperPower.maxPower = '9000';
+  const hyperPowerHits = searchCards(parsed.cards, fHyperPower);
+  assert.ok(
+    hyperPowerHits.some((c) => c.id === '279e'),
+    'ハイパーモード時パワー9,000でジョナスが検索ヒットすること',
+  );
+  console.log(
+    '[1.5] 複数面画像(3D龍解)・合体後画像(ヴォルゼオス)・ハイパーモードパワー＆検索 OK',
+  );
 
   // 2. 拡張カラム（未知列）自動保持テスト
   const extendedCsv =
