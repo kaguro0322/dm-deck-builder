@@ -58,25 +58,47 @@ function runRulingVerification() {
     ),
   });
 
-  // 1. 基本件数チェック
+  // 1. 基本件数チェック（全件アーカイブ 4,180件対応）
   assert.ok(rb.rules.length >= 780, `総合ルール条文数が十分であること (${rb.rules.length})`);
-  assert.ok(rb.faqs.length >= 90, `公式FAQ件数が十分であること (${rb.faqs.length})`);
+  assert.ok(rb.faqs.length >= 4000, `公式FAQ全件アーカイブ(>=4000件)が収録されていること (${rb.faqs.length})`);
+  const historicalCount = rb.faqs.filter((f) => Number(f.qaId) < 42076).length;
+  assert.ok(
+    historicalCount >= 2300,
+    `QA #42076未満の過去分FAQが十分に収録されていること (${historicalCount})`,
+  );
+  assert.ok(rb.faqMap.has('31529'), '最古級過去FAQ #31529 が収録されていること');
+  assert.ok(rb.faqMap.has('31970'), '過去FAQ #31970 が収録されていること');
   assert.ok(rb.timings.length >= 15, `タイミング早見表が十分であること (${rb.timings.length})`);
   console.log(
-    `[1] RulebookDB構築 OK: 総合ルール ${rb.rules.length}条 / FAQ ${rb.faqs.length}件 / タイミング ${rb.timings.length}件`,
+    `[1] RulebookDB構築 OK: 総合ルール ${rb.rules.length}条 / FAQ ${rb.faqs.length}件 (過去分<42076: ${historicalCount}件) / タイミング ${rb.timings.length}件`,
   );
 
   // 2. 全カードリストとの突合検証（先頭c除去の4桁ID正規化が正しく機能するか）
   const parsedCards = parseAllCardsCsv(fs.readFileSync(MASTER_CSV_PATH, 'utf8'));
   const cardMap = new Map(parsedCards.cards.map((c) => [c.id, c]));
 
-  // 《アーテル・ゴルギーニ》(c2676 -> id: "2676") でFAQが引けること
+  // 《アーテル・ゴルギーニ》(c2676 -> id: "2676") および 《天災 デドダム》(c1bee -> id: "1bee") でFAQが引けること
   const artel = cardMap.get('2676');
   assert.ok(artel, '《アーテル・ゴルギーニ》がマスターCSVに存在すること');
   const artelRulings = getRulingsForCard(rb, artel);
   assert.ok(artelRulings.length > 0, '《アーテル・ゴルギーニ》の公式FAQがヒットすること');
-  assert.ok(getRulingCountForCard(rb, artel) > 0, 'バッジ件数取得が1以上であること');
-  console.log(`[2] 該当カード突合 OK: 《${artel.name}》 -> ${artelRulings.length} 件`);
+  assert.equal(
+    getRulingCountForCard(rb, artel),
+    artelRulings.length,
+    '一覧バッジ件数と詳細モーダル件数が一致すること（アーテル）',
+  );
+  const dedam = cardMap.get('1bee');
+  assert.ok(dedam, '《天災 デドダム》がマスターCSVに存在すること');
+  const dedamRulings = getRulingsForCard(rb, dedam);
+  assert.ok(dedamRulings.length >= 40, `《天災 デドダム》の過去分含むFAQが40件以上ヒットすること (${dedamRulings.length})`);
+  assert.equal(
+    getRulingCountForCard(rb, dedam),
+    dedamRulings.length,
+    '一覧バッジ件数と詳細モーダル件数が一致すること（デドダム）',
+  );
+  console.log(
+    `[2] 該当カード突合 OK: 《${artel.name}》 -> ${artelRulings.length} 件 / 《${dedam.name}》 -> ${dedamRulings.length} 件`,
+  );
 
   // 類似例カード（《終末縫合王 ザ=キラー・キーナリー》 c261e -> id: "261e"）が role='similar' で引けること
   const keynary = cardMap.get('261e');
@@ -98,9 +120,14 @@ function runRulingVerification() {
     `[4] 自動ルールヒント生成 OK: 《${artel.name}》 -> ${artelHints.map((h) => h.label).join(' / ')}`,
   );
 
-  // 4. FAQ検索（フリーワード・カテゴリ・現在デッキ限定フィルタ）
+  // 4. FAQ検索（フリーワード・カテゴリ・QA番号・現在デッキ限定フィルタ）
   const replFaqs = searchFaqs(rb, { query: 'かわりに', category: '置換効果(かわりに)' });
   assert.ok(replFaqs.length > 0, '「かわりに」＋置換効果カテゴリでFAQがヒットすること');
+  const oldQaSearch = searchFaqs(rb, { query: '#31970', category: '' });
+  assert.ok(
+    oldQaSearch.length > 0 && oldQaSearch[0].qaId === '31970',
+    '過去QA番号 #31970 が先頭にヒットすること',
+  );
 
   const deckOnlyFaqs = searchFaqs(rb, {
     query: '',

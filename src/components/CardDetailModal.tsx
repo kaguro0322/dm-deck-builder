@@ -70,6 +70,8 @@ const ROLE_META: Record<
   },
 };
 
+const INITIAL_MODAL_FAQ_LIMIT = 10;
+
 const HINT_TONE_CLASS = {
   amber: 'border-amber-500/35 bg-amber-500/8 text-amber-800 dark:text-amber-300',
   indigo: 'border-indigo-500/35 bg-indigo-500/8 text-indigo-800 dark:text-indigo-300',
@@ -105,6 +107,7 @@ export function CardDetailModal({
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [expandedFaqIds, setExpandedFaqIds] = useState<Record<string, boolean>>({});
   const [expandedHintIds, setExpandedHintIds] = useState<Record<string, boolean>>({});
+  const [modalFaqLimit, setModalFaqLimit] = useState(INITIAL_MODAL_FAQ_LIMIT);
 
   const cardRulings = useMemo(
     () => getRulingsForCard(rulebook, card),
@@ -119,6 +122,7 @@ export function CardDetailModal({
   useEffect(() => {
     setActiveFaceIndex(0);
     setLightboxOpen(false);
+    setModalFaqLimit(INITIAL_MODAL_FAQ_LIMIT);
   }, [card?.id]);
 
   useEffect(() => {
@@ -575,7 +579,7 @@ export function CardDetailModal({
               {/* 1. このカードに紐付いた公式FAQ（該当・類似例・参照） */}
               {cardRulings.length > 0 ? (
                 <div className="space-y-1.5">
-                  {cardRulings.map(({ faq, roles }) => {
+                  {cardRulings.slice(0, modalFaqLimit).map(({ faq, roles }) => {
                     const isOpen = Boolean(expandedFaqIds[faq.qaId]);
                     return (
                       <div
@@ -662,6 +666,15 @@ export function CardDetailModal({
                       </div>
                     );
                   })}
+                  {cardRulings.length > modalFaqLimit && (
+                    <button
+                      type="button"
+                      onClick={() => setModalFaqLimit((n) => n + 20)}
+                      className="w-full rounded-lg border border-slate-300 bg-white py-1.5 text-[11px] font-bold text-indigo-600 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-indigo-400"
+                    >
+                      さらに表示（残り {cardRulings.length - modalFaqLimit} 件）
+                    </button>
+                  )}
                 </div>
               ) : (
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">

@@ -56,6 +56,7 @@ const RULE_QUICK_PRESETS = [
   { label: 'バトル後(701.13)', query: '701.13' },
 ];
 
+const INITIAL_FAQ_LIMIT = 40;
 const INITIAL_RULE_LIMIT = 40;
 
 /**
@@ -77,6 +78,7 @@ export function RulingSearchPanel({
   const [faqQuery, setFaqQuery] = useState('');
   const [faqCategory, setFaqCategory] = useState('');
   const [onlyCurrentDeck, setOnlyCurrentDeck] = useState(false);
+  const [faqVisibleLimit, setFaqVisibleLimit] = useState(INITIAL_FAQ_LIMIT);
 
   // 総合ルール検索状態
   const [ruleQuery, setRuleQuery] = useState('');
@@ -95,6 +97,7 @@ export function RulingSearchPanel({
       setFaqQuery(externalRequest.query);
       setFaqCategory('');
       setOnlyCurrentDeck(false);
+      setFaqVisibleLimit(INITIAL_FAQ_LIMIT);
     } else if (externalRequest.mode === 'rules') {
       setRuleQuery(externalRequest.query);
       setRuleChapter('');
@@ -167,6 +170,10 @@ export function RulingSearchPanel({
       }),
     [rulebook, faqQuery, faqCategory, deckCardIds, deckCardNamesCompact, onlyCurrentDeck],
   );
+
+  useEffect(() => {
+    setFaqVisibleLimit(INITIAL_FAQ_LIMIT);
+  }, [faqQuery, faqCategory, onlyCurrentDeck]);
 
   // 総合ルール検索結果
   const filteredRules = useMemo(
@@ -413,7 +420,7 @@ export function RulingSearchPanel({
           </div>
           {rulebook && (
             <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-400">
-              {rulebook.meta.rulesVersion} ・ FAQ {rulebook.meta.totalFaqs}件
+              {rulebook.meta.rulesVersion} ・ FAQ {rulebook.meta.totalFaqs.toLocaleString()}件
             </span>
           )}
         </div>
@@ -610,7 +617,11 @@ export function RulingSearchPanel({
           <>
             <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
               <span>
-                ヒット件数: <strong className="text-slate-900 dark:text-white">{filteredFaqs.length}</strong> 件
+                ヒット件数:{' '}
+                <strong className="text-slate-900 dark:text-white">
+                  {filteredFaqs.length.toLocaleString()}
+                </strong>{' '}
+                / {(rulebook?.meta.totalFaqs ?? 0).toLocaleString()} 件
               </span>
               {(faqQuery || faqCategory || onlyCurrentDeck) && (
                 <button
@@ -647,7 +658,16 @@ export function RulingSearchPanel({
               </div>
             ) : (
               <>
-                {filteredFaqs.map(renderFaqCard)}
+                {filteredFaqs.slice(0, faqVisibleLimit).map(renderFaqCard)}
+                {filteredFaqs.length > faqVisibleLimit && (
+                  <button
+                    type="button"
+                    onClick={() => setFaqVisibleLimit((n) => n + 50)}
+                    className="w-full rounded-xl border border-slate-300 bg-white py-2 text-xs font-bold text-indigo-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-indigo-400"
+                  >
+                    さらに表示（残り {(filteredFaqs.length - faqVisibleLimit).toLocaleString()} 件）
+                  </button>
+                )}
                 <div className="pt-1 text-center">
                   <a
                     href={buildOfficialQaSearchUrl(faqQuery)}

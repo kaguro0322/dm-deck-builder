@@ -378,22 +378,30 @@ export function getRulingsForCard(
 
 /**
  * カードに紐付く公式FAQ件数を高速に取得する（一覧バッジ表示用）
+ * getRulingsForCard と同じ識別コード＋カード名（ツインパクト各面含む）の和集合でカウントする。
  */
 export function getRulingCountForCard(
   db: RulebookDatabase | null,
   card: Card,
 ): number {
   if (!db) return 0;
-  const idEntries = db.byCardId.get(normalizeCardCode(card.id));
-  if (idEntries && idEntries.length > 0) {
-    return new Set(idEntries.map((e) => e.qaId)).size;
+  const qaIds = new Set<string>();
+  const addAll = (entries: CardFaqIndexEntry[] | undefined) => {
+    if (!entries) return;
+    for (const e of entries) {
+      if (db.faqMap.has(e.qaId)) qaIds.add(e.qaId);
+    }
+  };
+  addAll(db.byCardId.get(normalizeCardCode(card.id)));
+  const fullCompact = normalizeCompactText(card.name);
+  if (fullCompact) addAll(db.byCardNameCompact.get(fullCompact));
+  if (card.name.includes(' / ')) {
+    for (const face of card.name.split(' / ')) {
+      const fc = normalizeCompactText(face);
+      if (fc) addAll(db.byCardNameCompact.get(fc));
+    }
   }
-  const compact = normalizeCompactText(card.name);
-  const nameEntries = compact ? db.byCardNameCompact.get(compact) : undefined;
-  if (nameEntries && nameEntries.length > 0) {
-    return new Set(nameEntries.map((e) => e.qaId)).size;
-  }
-  return 0;
+  return qaIds.size;
 }
 
 /**
@@ -551,12 +559,17 @@ export function searchFaqs(
 ): FaqRuling[] {
   if (!db) return [];
 
-  const tokens = normalizeSearchText(options.query)
+  const rawQuery = options.query.trim();
+  const qaNumMatch = rawQuery.match(/^#?(\d{4,6})$/);
+  const exactQaId = qaNumMatch ? qaNumMatch[1] : null;
+  const normalizedQuery = rawQuery.replace(/#(\d{4,6})/g, '$1');
+
+  const tokens = normalizeSearchText(normalizedQuery)
     .split(/\s+/)
     .filter(Boolean);
   const compactTokens = tokens.map((t) => normalizeCompactText(t)).filter(Boolean);
 
-  return db.faqs.filter((faq) => {
+  const filtered = db.faqs.filter((faq) => {
     if (options.category && !faq.ruleCategories.includes(options.category)) {
       return false;
     }
@@ -586,6 +599,16 @@ export function searchFaqs(
 
     return true;
   });
+
+  if (exactQaId) {
+    filtered.sort((a, b) => {
+      const aExact = a.qaId === exactQaId ? 0 : 1;
+      const bExact = b.qaId === exactQaId ? 0 : 1;
+      return aExact - bExact;
+    });
+  }
+
+  return filtered;
 }
 
 /**
